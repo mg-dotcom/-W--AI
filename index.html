@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>AI Traffic Control Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: "Segoe UI", Arial, sans-serif;
+        margin: 0;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+      }
+      header {
+        background: rgba(30, 41, 59, 0.95);
+        backdrop-filter: blur(10px);
+        color: white;
+        padding: 20px 24px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      }
+      header h1 {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 600;
+      }
+      header p {
+        margin: 5px 0 0 0;
+        opacity: 0.8;
+        font-size: 14px;
+      }
+      .container {
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 24px;
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+      .card {
+        background: white;
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+        transition: transform 0.2s;
+      }
+      .card:hover {
+        transform: translateY(-2px);
+      }
+      .card h2 {
+        margin-top: 0;
+        font-size: 18px;
+        color: #1e293b;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .traffic-view {
+        height: 400px;
+        background: #0f172a;
+        color: #e5e7eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        overflow: hidden;
+        position: relative;
+      }
+      #videoCanvas {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      #startBtn {
+        background: #22c55e;
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      #startBtn:hover {
+        background: #16a34a;
+        transform: scale(1.05);
+      }
+      #startBtn:disabled {
+        background: #94a3b8;
+        cursor: not-allowed;
+        transform: scale(1);
+      }
+      .status {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin: 16px 0;
+      }
+      .stat-box {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 16px;
+        border-radius: 12px;
+        text-align: center;
+      }
+      .stat-box .number {
+        font-size: 32px;
+        font-weight: bold;
+        margin: 8px 0;
+      }
+      .stat-box .label {
+        font-size: 13px;
+        opacity: 0.9;
+      }
+      .light-container {
+        display: flex;
+        justify-content: center;
+        margin: 20px 0;
+      }
+      .light {
+        width: 80px;
+        background: #1f2937;
+        border-radius: 16px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.3);
+      }
+      .bulb {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: #374151;
+        transition: all 0.3s;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+      }
+      .red.active {
+        background: #ef4444;
+        box-shadow: 0 0 20px #ef4444, inset 0 0 10px rgba(255, 255, 255, 0.3);
+      }
+      .yellow.active {
+        background: #facc15;
+        box-shadow: 0 0 20px #facc15, inset 0 0 10px rgba(255, 255, 255, 0.3);
+      }
+      .green.active {
+        background: #22c55e;
+        box-shadow: 0 0 20px #22c55e, inset 0 0 10px rgba(255, 255, 255, 0.3);
+      }
+      .ai-status {
+        background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+        color: white;
+        padding: 16px;
+        border-radius: 12px;
+        margin-top: 16px;
+      }
+      .ai-status strong {
+        font-size: 16px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+      }
+      table th {
+        background: #f1f5f9;
+        text-align: left;
+        padding: 12px 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #475569;
+      }
+      table td {
+        text-align: left;
+        padding: 12px 8px;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 14px;
+      }
+      table tr:hover {
+        background: #f8fafc;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+        font-size: 14px;
+      }
+      ul li {
+        padding: 10px;
+        margin: 6px 0;
+        background: #f1f5f9;
+        border-radius: 8px;
+        border-left: 4px solid #667eea;
+      }
+      footer {
+        text-align: center;
+        padding: 20px;
+        font-size: 13px;
+        color: white;
+        opacity: 0.8;
+      }
+      .loading {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+      }
+      .spinner {
+        border: 4px solid rgba(255, 255, 255, 0.3);
+        border-top: 4px solid white;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 12px;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (max-width: 768px) {
+        .container {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>🚦 AI Traffic Control System</h1>
+      <p>Real-time vehicle detection powered by TensorFlow.js COCO-SSD</p>
+    </header>
+
+    <div class="container">
+      <div class="card">
+        <h2>📹 Live Traffic Camera</h2>
+        <div class="traffic-view" id="cameraView">
+          <canvas id="videoCanvas"></canvas>
+          <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>กำลังโหลด AI Model...</p>
+          </div>
+        </div>
+        <div style="margin-top: 12px; text-align: center">
+          <button id="startBtn">🚀 เริ่มตรวจจับ</button>
+        </div>
+        <div class="status">
+          <div class="stat-box">
+            <div class="label">🚗 รถยนต์</div>
+            <div class="number" id="carCount">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">🚌 รถบัส/รถบรรทุก</div>
+            <div class="number" id="truckCount">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">🏍️ รถมอเตอร์ไซค์</div>
+            <div class="number" id="bikeCount">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🚥 Traffic Light Status</h2>
+        <div class="light-container">
+          <div class="light">
+            <div class="bulb red" id="redLight"></div>
+            <div class="bulb yellow" id="yellowLight"></div>
+            <div class="bulb green active" id="greenLight"></div>
+          </div>
+        </div>
+        <div class="ai-status">
+          <strong>AI Decision:</strong>
+          <span id="aiDecision">Green Light Extended</span><br />
+          <span style="font-size: 14px; opacity: 0.9"
+            >Reason:
+            <span id="aiReason">High traffic density detected</span></span
+          >
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📊 AI Decision Log</h2>
+        <table id="logTable">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Action</th>
+              <th>Vehicles</th>
+            </tr>
+          </thead>
+          <tbody id="logBody">
+            <tr>
+              <td>--:--</td>
+              <td>Waiting...</td>
+              <td>--</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>⚙️ System Overview</h2>
+        <ul>
+          <li><strong>AI Model:</strong> COCO-SSD (TensorFlow.js)</li>
+          <li><strong>Detection:</strong> Real-time Vehicle Recognition</li>
+          <li><strong>Camera:</strong> WebRTC Live Stream</li>
+          <li><strong>Status:</strong> <span id="systemStatus">Ready</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <footer>
+      Educational Project – AI Traffic Control System | Powered by TensorFlow.js
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3"></script>
+    <script>
+      const canvas = document.getElementById("videoCanvas");
+      const ctx = canvas.getContext("2d");
+      const startBtn = document.getElementById("startBtn");
+      const loading = document.getElementById("loading");
+
+      let model;
+      let video;
+      let isRunning = false;
+      let lightState = "green";
+      let lightTimer = 0;
+      let totalVehicles = 0;
+
+      // โหลด AI Model
+      async function loadModel() {
+        try {
+          loading.style.display = "block";
+          model = await cocoSsd.load();
+          document.getElementById("systemStatus").textContent = "✅ Online";
+          loading.innerHTML =
+            '<p style="color: #22c55e;">✓ Model โหลดสำเร็จ<br>กดปุ่มเพื่อเริ่ม</p>';
+          startBtn.disabled = false;
+        } catch (error) {
+          loading.innerHTML =
+            '<p style="color: #ef4444;">❌ โหลด Model ล้มเหลว<br>' +
+            error.message +
+            "</p>";
+        }
+      }
+
+      // เปิดกล้อง
+      async function setupCamera() {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+          });
+
+          video = document.createElement("video");
+          video.srcObject = stream;
+          video.setAttribute("playsinline", true);
+          await video.play();
+
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+
+          return true;
+        } catch (error) {
+          alert("ไม่สามารถเปิดกล้องได้: " + error.message);
+          return false;
+        }
+      }
+
+      // ตรวจจับยานพาหนะ
+      async function detectVehicles() {
+        if (!isRunning || !video) return;
+
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const predictions = await model.detect(canvas);
+
+        // กรองเฉพาะยานพาหนะ
+        const vehicles = predictions.filter((p) =>
+          ["car", "truck", "bus", "motorcycle"].includes(p.class)
+        );
+
+        // นับแยกประเภท
+        let cars = 0,
+          trucks = 0,
+          bikes = 0;
+
+        vehicles.forEach((pred) => {
+          if (pred.class === "car") cars++;
+          else if (pred.class === "truck" || pred.class === "bus") trucks++;
+          else if (pred.class === "motorcycle") bikes++;
+
+          // วาดกรอบ
+          const [x, y, width, height] = pred.bbox;
+          ctx.strokeStyle = "#22c55e";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x, y, width, height);
+
+          // วาดป้ายชื่อ
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(x, y - 25, width, 25);
+          ctx.fillStyle = "white";
+          ctx.font = "bold 16px Arial";
+          ctx.fillText(pred.class.toUpperCase(), x + 5, y - 7);
+        });
+
+        // อัพเดทตัวเลข
+        document.getElementById("carCount").textContent = cars;
+        document.getElementById("truckCount").textContent = trucks;
+        document.getElementById("bikeCount").textContent = bikes;
+        totalVehicles = vehicles.length;
+
+        // ควบคุมไฟจราจรตามจำนวนรถ
+        updateTrafficLight(totalVehicles);
+
+        requestAnimationFrame(detectVehicles);
+      }
+
+      // ควบคุมไฟจราจร
+      function updateTrafficLight(vehicleCount) {
+        lightTimer++;
+
+        const redLight = document.getElementById("redLight");
+        const yellowLight = document.getElementById("yellowLight");
+        const greenLight = document.getElementById("greenLight");
+
+        // รถเยอะ → เขียวยาว
+        if (vehicleCount >= 6) {
+          setLight("green");
+          setDecision(
+            "Green Light Extended",
+            `High traffic (${vehicleCount} vehicles)`
+          );
+        }
+        // รถปานกลาง → เขียวปกติ
+        else if (vehicleCount >= 3) {
+          setLight("green");
+          setDecision(
+            "Green Light Normal",
+            `Medium traffic (${vehicleCount} vehicles)`
+          );
+        }
+        // รถน้อยมาก → ยังเขียว แต่เตรียมเปลี่ยน
+        else if (vehicleCount > 0) {
+          setLight("green");
+          setDecision(
+            "Green Light (Short)",
+            `Low traffic (${vehicleCount} vehicles)`
+          );
+        }
+        // ไม่มีรถ → แดง
+        else {
+          setLight("red");
+          setDecision("Red Light", "No vehicles detected");
+        }
+      }
+
+      function setLight(color) {
+        ["red", "yellow", "green"].forEach((c) => {
+          document.getElementById(c + "Light").classList.remove("active");
+        });
+        document.getElementById(color + "Light").classList.add("active");
+      }
+
+      function setDecision(decision, reason) {
+        document.getElementById("aiDecision").textContent = decision;
+        document.getElementById("aiReason").textContent = reason;
+      }
+
+      // เพิ่มข้อมูลลง log
+      function addLog(action, count) {
+        const now = new Date();
+        const time =
+          now.getHours().toString().padStart(2, "0") +
+          ":" +
+          now.getMinutes().toString().padStart(2, "0");
+
+        const tbody = document.getElementById("logBody");
+        const row = tbody.insertRow(0);
+        row.innerHTML = `
+        <td>${time}</td>
+        <td><strong>${action}</strong></td>
+        <td>${count} vehicles</td>
+      `;
+
+        // เก็บแค่ 10 รายการล่าสุด
+        if (tbody.rows.length > 10) {
+          tbody.deleteRow(10);
+        }
+      }
+
+      // เริ่มระบบ
+      startBtn.addEventListener("click", async () => {
+        if (!isRunning) {
+          startBtn.disabled = true;
+          startBtn.textContent = "⏳ กำลังเปิดกล้อง...";
+
+          const cameraOk = await setupCamera();
+          if (cameraOk) {
+            loading.style.display = "none";
+            isRunning = true;
+            startBtn.textContent = "⏹️ หยุดตรวจจับ";
+            startBtn.disabled = false;
+            detectVehicles();
+            addLog("System Started", 0);
+          } else {
+            startBtn.textContent = "🚀 เริ่มตรวจจับ";
+            startBtn.disabled = false;
+          }
+        } else {
+          isRunning = false;
+          if (video && video.srcObject) {
+            video.srcObject.getTracks().forEach((track) => track.stop());
+          }
+          startBtn.textContent = "🚀 เริ่มตรวจจับ";
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          addLog("System Stopped", totalVehicles);
+        }
+      });
+
+      // โหลด Model ตอนเริ่มต้น
+      loadModel();
+    </script>
+  </body>
+</html>
